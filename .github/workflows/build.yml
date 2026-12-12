@@ -7,6 +7,10 @@ on:
       sha:
         description: Commit to build
         required: true
+      build:
+        description: Build number (default the run number plus BUILD_NUMBER_OFFSET)
+        required: false
+        default: ''
 
 concurrency:
   group: build
@@ -39,11 +43,19 @@ jobs:
           git checkout -q FETCH_HEAD
           rm "$key"
 
-      # BUILD_NUMBER_OFFSET continues the numbering of builds made elsewhere before.
+      # The dispatcher hands out the build number. Without one, BUILD_NUMBER_OFFSET continues the
+      # numbering of builds made elsewhere before.
       - name: Build number
         env:
           OFFSET: ${{ vars.BUILD_NUMBER_OFFSET }}
-        run: echo "BUILD_NUMBER=$((GITHUB_RUN_NUMBER + ${OFFSET:-0}))" >> "$GITHUB_ENV"
+          BUILD: ${{ inputs.build }}
+        run: |
+          if [ -n "$BUILD" ]; then
+            [[ $BUILD =~ ^[0-9]+$ ]] || { echo "::error::build must be a number"; exit 1; }
+            echo "BUILD_NUMBER=$BUILD" >> "$GITHUB_ENV"
+          else
+            echo "BUILD_NUMBER=$((GITHUB_RUN_NUMBER + ${OFFSET:-0}))" >> "$GITHUB_ENV"
+          fi
 
       - uses: ./.github/actions/ios-build
         with:
